@@ -3,20 +3,75 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import getDataUri from "../utils/datauri.js";
 import cloudinary from "../utils/cloudinary.js";
+import otpGenerator from "otp-generator";
+import { Otp } from "../models/otp.model.js";
+import sendEmail from "../utils/emailService.js";
+
+export const sendOtp = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ success: false, message: "Email is required" });
+        }
+
+        const checkUserPresent = await User.findOne({ email });
+        if (checkUserPresent) {
+            return res.status(401).json({ success: false, message: "User already registered with this email" });
+        }
+
+        let otp = otpGenerator.generate(6, { upperCaseAlphabets: false, lowerCaseAlphabets: false, specialChars: false });
+        
+        let result = await Otp.findOne({ otp: otp });
+        while (result) {
+            otp = otpGenerator.generate(6, { upperCaseAlphabets: false, lowerCaseAlphabets: false, specialChars: false });
+            result = await Otp.findOne({ otp: otp });
+        }
+
+        const otpPayload = { email, otp };
+        await Otp.create(otpPayload);
+
+        const emailHtml = `
+            <div style="font-family: Arial, sans-serif; padding: 20px; text-align: center; background-color: #f4f4f5; border-radius: 10px;">
+                <h1 style="color: #6d28d9;">Welcome to JobHunt Premium!</h1>
+                <p style="font-size: 16px; color: #333;">Your verification code is:</p>
+                <h2 style="font-size: 32px; letter-spacing: 5px; color: #111; background-color: #e0e7ff; padding: 10px; border-radius: 5px; display: inline-block;">${otp}</h2>
+                <p style="color: #666; font-size: 14px; margin-top: 20px;">This code is valid for 5 minutes.</p>
+            </div>
+        `;
+
+        await sendEmail({ email, subject: "JobHunt Verification Code", html: emailHtml });
+
+        return res.status(200).json({ success: true, message: "OTP sent successfully" });
+    } catch (error) {
+        console.log(error.message);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+}
 
 export const register = async (req, res) => {
     try {
-        const { fullname, email, phoneNumber, password, role } = req.body;
+        const { fullname, email, phoneNumber, password, role, otp } = req.body;
          
-        if (!fullname || !email || !phoneNumber || !password || !role) {
+        if (!fullname || !email || !phoneNumber || !password || !role || !otp) {
             return res.status(400).json({
                 message: "Something is missing",
                 success: false
             });
         };
+
+        const otpRecord = await Otp.find({ email }).sort({ createdAt: -1 }).limit(1);
+        if (otpRecord.length === 0 || otp !== otpRecord[0].otp) {
+            return res.status(400).json({
+                success: false,
+                message: "The OTP is not valid or has expired",
+            });
+        }
         const file = req.file;
-        const fileUri = getDataUri(file);
-        const cloudResponse = await cloudinary.uploader.upload(fileUri.content);
+        let cloudResponse;
+        if (file) {
+            const fileUri = getDataUri(file);
+            cloudResponse = await cloudinary.uploader.upload(fileUri.content);
+        }
 
         const user = await User.findOne({ email });
         if (user) {
@@ -34,7 +89,7 @@ export const register = async (req, res) => {
             password: hashedPassword,
             role,
             profile:{
-                profilePhoto:cloudResponse.secure_url,
+                profilePhoto:cloudResponse?.secure_url || "",
             }
         });
 
@@ -44,6 +99,7 @@ export const register = async (req, res) => {
         });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({ success: false, message: error.message });
     }
 }
 export const login = async (req, res) => {
@@ -81,7 +137,7 @@ export const login = async (req, res) => {
         const tokenData = {
             userId: user._id
         }
-        const token = await jwt.sign(tokenData, process.env.SECRET_KEY, { expiresIn: '1d' });
+        const token = await jwt.sign(tokenData, process.env.JWT_SECRET, { expiresIn: '1d' });
 
         user = {
             _id: user._id,
@@ -99,6 +155,11 @@ export const login = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }
 export const logout = async (req, res) => {
@@ -109,6 +170,11 @@ export const logout = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }
 export const updateProfile = async (req, res) => {
@@ -117,8 +183,11 @@ export const updateProfile = async (req, res) => {
         
         const file = req.file;
         // cloudinary ayega idhar
-        const fileUri = getDataUri(file);
-        const cloudResponse = await cloudinary.uploader.upload(fileUri.content);
+        let cloudResponse;
+        if (file) {
+            const fileUri = getDataUri(file);
+            cloudResponse = await cloudinary.uploader.upload(fileUri.content, { resource_type: "auto" });
+        }
 
 
 
@@ -135,6 +204,11 @@ export const updateProfile = async (req, res) => {
                 success: false
             })
         }
+        // update profile object if it doesn't exist
+        if (!user.profile) {
+            user.profile = {};
+        }
+
         // updating data
         if(fullname) user.fullname = fullname
         if(email) user.email = email
@@ -167,5 +241,11 @@ export const updateProfile = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        try { require('fs').appendFileSync('error.log', new Date().toISOString() + ': ' + (error.stack || error.toString()) + '\n'); } catch (e) {}
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }

@@ -7,8 +7,11 @@ import { Provider } from 'react-redux'
 import store from './redux/store.js'
 import { persistStore } from 'redux-persist'
 import { PersistGate } from 'redux-persist/integration/react'
+import { setLoading } from './redux/authSlice'
 
-const persistor = persistStore(store);
+const persistor = persistStore(store, null, () => {
+  store.dispatch(setLoading(false));
+});
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

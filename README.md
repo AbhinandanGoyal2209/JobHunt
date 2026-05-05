@@ -143,17 +143,15 @@ Frontend manually tested across flows with validation and alert messaging
 🤝 Contributing
 Your contributions are welcome! To contribute:
 
-git clone https://github.com/Restymohit/Job-Hunt
-cd job-hunt
+git clone https://github.com/AbhinandanGoyal2209/JobHunt.git
+cd JobHunt
 npm install
 Submit issues or pull requests to help improve the project.
 
 🙋‍♂️ Contact
-Mohit Sharma
+Abhinandan Goyal
 
-LinkedIn: mohit-sharma-75435b232
-
-Email: mksharma7724@gmail.com
+GitHub: [AbhinandanGoyal2209](https://github.com/AbhinandanGoyal2209)
 
 📄 License
 This project is open-sourced under the MIT License. Feel free to use, modify, and distribute it!

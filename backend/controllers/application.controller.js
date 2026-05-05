@@ -43,6 +43,11 @@ export const applyJob = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 };
 export const getAppliedJobs = async (req,res) => {
@@ -68,6 +73,11 @@ export const getAppliedJobs = async (req,res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }
 // admin dekhega kitna user ne apply kiya hai
@@ -93,6 +103,11 @@ export const getApplicants = async (req,res) => {
         });
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }
 export const updateStatus = async (req,res) => {
@@ -126,5 +141,10 @@ export const updateStatus = async (req,res) => {
 
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Internal server error.",
+            success: false,
+            error: error.message
+        });
     }
 }
